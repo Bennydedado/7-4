@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f4d32">
+<title>7-4</title>
+<meta property="og:title" content="7-4 — tap to play">
+<meta property="og:description" content="Get 4 of a kind and 3 of a kind. 2 to 4 players.">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{background:radial-gradient(ellipse at top,#16754b,#0f4d32 70%);color:#fff;
+    font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);min-height:100vh}
+  #app{max-width:440px;margin:0 auto;padding:14px 14px 40px}
+  h1{font-size:48px;margin:18px 0 4px;letter-spacing:1px;text-align:center}
+  h2{font-size:22px;margin:16px 0 8px;text-align:center}
+  .sub{opacity:.8;text-align:center;margin:0 0 20px}
+  .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .top b{font-size:24px}
+  .link{background:none;border:0;color:#cfe9db;text-decoration:underline;font-size:14px;padding:4px}
+  .opps{display:flex;flex-direction:column;gap:6px}
+  .opp{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(0,0,0,.18);border-radius:12px;padding:8px 12px}
+  .opp.now{background:rgba(255,224,102,.25);outline:2px solid #ffe066}
+  .backs{display:flex}
+  .mini{width:14px;height:21px;border-radius:3px;background:repeating-linear-gradient(45deg,#b3261e 0 3px,#d84a3f 3px 6px);border:1.5px solid #fff;margin-left:-5px}
+  .mini:first-child{margin-left:0}
+  .log{font-size:14px;opacity:.92;margin:10px 2px;min-height:19px}
+  .log div{margin:2px 0}
+  .piles{display:flex;justify-content:center;gap:28px;margin:8px 0 10px}
+  .pile{text-align:center;font-size:13px;opacity:.95}
+  .pile .card{margin:0 auto 4px}
+  .tap{animation:pulse 1.4s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,230,120,.9)}50%{box-shadow:0 0 0 6px rgba(255,230,120,0)}}
+  .card{width:72px;height:102px;border-radius:9px;background:#fff;color:#111;position:relative;
+    box-shadow:0 2px 5px rgba(0,0,0,.35);user-select:none;cursor:pointer;transition:transform .12s}
+  .card.red{color:#c62828}
+  .card .r{position:absolute;top:5px;left:7px;font-weight:700;font-size:20px}
+  .card .s{position:absolute;bottom:4px;right:8px;font-size:34px;line-height:1}
+  .card.back{background:repeating-linear-gradient(45deg,#b3261e 0 6px,#d84a3f 6px 12px);border:3px solid #fff}
+  .card.back .cnt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#fff;text-shadow:0 1px 3px #000}
+  .card.empty{background:rgba(255,255,255,.12);box-shadow:none;border:2px dashed rgba(255,255,255,.4);cursor:default}
+  .card.new{outline:3px solid #ffe066;outline-offset:1px}
+  .card.sel{transform:translateY(-12px);outline:3px solid #4fc3f7;outline-offset:1px}
+  .hand{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;justify-items:center;padding-top:12px}
+  .hand .card{width:100%;max-width:90px;height:auto;aspect-ratio:5/7}
+  .hand.small{grid-template-columns:repeat(7,1fr);gap:4px;padding-top:6px}
+  .hand.small .card .r{font-size:13px;top:2px;left:4px}
+  .hand.small .card .s{font-size:18px;right:4px}
+  .lbl{font-size:13px;opacity:.85;margin:14px 2px 0}
+  .msg{background:rgba(0,0,0,.25);border-radius:12px;padding:12px 14px;margin:16px 0 10px;text-align:center}
+  .msg b{display:block;font-size:18px;margin-bottom:2px}
+  .btns{display:flex;flex-direction:column;gap:10px}
+  button.big{font:inherit;font-weight:700;font-size:18px;border:0;border-radius:14px;padding:15px;background:#ffe066;color:#222}
+  button.big.alt{background:rgba(255,255,255,.15);color:#fff}
+  button.big.win{background:#ff5252;color:#fff}
+  button.big:disabled{opacity:.4}
+  .toast{background:#fff;color:#222;border-radius:10px;padding:10px 12px;margin:10px 0;text-align:center;font-weight:600}
+  .off{background:#ff5252;color:#fff;border-radius:10px;padding:6px 10px;text-align:center;font-size:14px;margin-bottom:8px}
+  input{font:inherit;font-size:18px;width:100%;padding:13px;border-radius:12px;border:0;margin:6px 0 14px}
+  label{font-size:14px;opacity:.9}
+  .rules{background:rgba(0,0,0,.2);border-radius:12px;padding:12px 16px;margin-top:22px;font-size:15px}
+  .rules li{margin:4px 0}
+  .banner{text-align:center;font-size:28px;font-weight:800;margin:14px 0 4px}
+  .plist{list-style:none;padding:0;margin:8px 0}
+  .plist li{background:rgba(0,0,0,.2);border-radius:10px;padding:10px 14px;margin:6px 0;font-size:18px}
+</style>
+</head>
+<body>
+<div id="app"><p style="text-align:center;margin-top:40vh">Loading 7-4…</p></div>
+<script type="module">
+// =====================================================================
+//  PASTE YOUR FIREBASE CONFIG HERE (Firebase console → Project settings
+//  → Your apps → Web app → "firebaseConfig"). Keep the databaseURL line.
+// =====================================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyDD0ftUBjzpk26TWnmGC0o3zM4_xEvBgqo",
+  authDomain: "seven-four-2dd80.firebaseapp.com",
+  databaseURL: "https://seven-four-2dd80-default-rtdb.firebaseio.com",
+  projectId: "seven-four-2dd80",
+  appId: "1:955082864712:web:c38ccd5a6139c88799807d"
+};
+// =====================================================================
+
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getDatabase,ref,onValue,runTransaction} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const SUITS=['♠','♥','♦','♣'];
+const MAXP=4;
+const rank=c=>c%13, suit=c=>Math.floor(c/13), red=c=>suit(c)===1||suit(c)===2;
+const cname=c=>RANKS[rank(c)]+SUITS[suit(c)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const rid=()=>Math.random().toString(36).slice(2,10);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+// Winning hand: exactly 7 cards, 4 of one number + 3 of another
+function isSevenFour(h){
+  if(!h||h.length!==7)return false;
+  const n={};h.forEach(c=>n[rank(c)]=(n[rank(c)]||0)+1);
+  const v=Object.values(n).sort();
+  return v.length===2&&v[0]===3&&v[1]===4;
+}
+
+// ---------- this phone ----------
+const store={
+  get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+  del(k){try{localStorage.removeItem(k)}catch(e){}}
+};
+let DEV=store.get('74:dev');if(!DEV){DEV=rid();store.set('74:dev',DEV);}
+const ROOM=(new URLSearchParams(location.search).get('room')||'main').replace(/[^a-zA-Z0-9_-]/g,'')||'main';
+const URL_=location.origin+location.pathname+(ROOM==='main'?'':'?room='+ROOM);
+const myId=()=>store.get('74:as:'+ROOM)||DEV;
+const isIOS=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+
+function cleanPhone(p){
+  const d=String(p||'').replace(/\D/g,'');
+  if(!d)return '';
+  if(d.length===10)return '+1'+d;
+  return '+'+d;
+}
+
+// ---------- shared game (Firebase) ----------
+let state=null, loaded=false, online=true, sel=null, toast='', showRules=false, wasMyTurn=false;
+const configured=!String(firebaseConfig.apiKey).includes('PASTE');
+let roomRef=null;
+
+const A=x=>x==null?[]:Array.isArray(x)?x.filter(v=>v!=null):Object.keys(x).sort((a,b)=>a-b).map(k=>x[k]);
+function norm(s){
+  if(!s)return null;
+  s.players=A(s.players);
+  s.hands=A(s.hands).map(A);
+  s.deck=A(s.deck);s.disc=A(s.disc);s.log=A(s.log);
+  return s;
+}
+const clean=s=>JSON.parse(JSON.stringify(s));
+const idxIn=s=>s?s.players.findIndex(p=>p.id===myId()):-1;
+const meIdx=()=>idxIn(state);
+const pname=i=>state.players[i]?.n||'?';
+
+async function tx(fn){
+  try{
+    await runTransaction(roomRef,cur=>{
+      const s=norm(cur);
+      const r=fn(s);
+      if(r===undefined)return; // abort, nothing to change
+      return r===null?null:clean(r);
+    });
+  }catch(e){toast="Couldn't save. Check your internet and try again.";render();}
+}
+
+function deal(s,starter){
+  const d=shuffle([...Array(52).keys()]);
+  s.hands=s.players.map(()=>d.splice(0,7));
+  s.disc=[d.pop()];s.deck=d;
+  s.phase='play';s.turn=starter;s.step='draw';s.winner=null;
+  s.log=[];s.drawn=null;s.src=null;s.took=null;s.dis=null;s.re=false;
+  s.round=(s.round||0)+1;s.move=(s.move||0)+1;
+}
+
+// ---------- actions ----------
+function readForm(){
+  const n=(document.getElementById('nm')?.value||'').trim();
+  const ph=cleanPhone(document.getElementById('ph')?.value);
+  if(!n){toast='Type your name first.';render();return null;}
+  store.set('74:name',n);store.set('74:phone',ph);
+  return {n,ph};
+}
+function createLobby(){
+  const f=readForm();if(!f)return;
+  store.del('74:as:'+ROOM);
+  tx(()=>({v:3,phase:'lobby',host:DEV,players:[{id:DEV,n:f.n,ph:f.ph}],move:0,round:0}));
+}
+function join(){
+  const f=readForm();if(!f)return;
+  store.del('74:as:'+ROOM);
+  tx(s=>{
+    if(!s||s.phase!=='lobby')return;
+    const me=s.players.find(p=>p.id===DEV);
+    if(me){me.n=f.n;me.ph=f.ph;return s;}
+    if(s.players.length>=MAXP)return;
+    s.players.push({id:DEV,n:f.n,ph:f.ph});return s;
+  });
+}
+function start(){tx(s=>{if(!s||s.phase!=='lobby'||s.players.length<2)return;deal(s,Math.max(0,idxIn(s)));return s;});}
+function pickMe(i){store.set('74:as:'+ROOM,state.players[i].id);render();}
+
+const myTurn=()=>state&&state.phase==='play'&&state.turn===meIdx();
+function draw(src){
+  if(!myTurn()||state.step!=='draw')return;
+  tx(s=>{
+    const me=idxIn(s);
+    if(!s||s.phase!=='play'||s.turn!==me||s.step!=='draw')return;
+    let c;
+    if(src==='deck'){
+      if(!s.deck.length){const top=s.disc.pop();s.deck=shuffle(s.disc);s.disc=top==null?[]:[top];s.re=true;}
+      c=s.deck.pop();s.took=null;
+    } else {
+      if(!s.disc.length)return;
+      c=s.disc.pop();s.took=c;
+    }
+    s.hands[me].push(c);s.drawn=c;s.src=src;s.step='discard';return s;
+  });
+  sel=null;
+}
+function discard(){
+  if(sel==null)return;
+  const card=sel;sel=null;
+  tx(s=>{
+    const me=idxIn(s);
+    if(!s||s.phase!=='play'||s.turn!==me||s.step!=='discard')return;
+    const h=s.hands[me];const i=h.indexOf(card);if(i<0)return;
+    h.splice(i,1);s.disc.push(card);s.dis=card;s.step='done';return s;
+  });
+}
+function logTurn(s,me){
+  if(s.step==='done'){
+    s.log.push({p:me,src:s.src,took:s.took,dis:s.dis,re:!!s.re});
+    if(s.log.length>8)s.log.shift();
+  }
+  s.drawn=null;s.src=null;s.took=null;s.dis=null;s.re=false;
+}
+async function endTurn(){
+  if(!myTurn()||state.step!=='done')return;
+  const next=(state.turn+1)%state.players.length;
+  await tx(s=>{
+    const me=idxIn(s);
+    if(!s||s.phase!=='play'||s.turn!==me||s.step!=='done')return;
+    logTurn(s,me);s.turn=(s.turn+1)%s.players.length;s.step='draw';s.move++;return s;
+  });
+  textPlayers([next],`Your turn in 7-4, ${state.players[next].n}! ${URL_}`);
+}
+function call74(){
+  if(!myTurn())return;
+  if(state.step==='discard'){toast='Discard first. You need exactly 7 cards to call it.';render();return;}
+  if(!isSevenFour(state.hands[meIdx()])){toast="That's not a 7-4 yet. Keep playing!";render();return;}
+  tx(s=>{
+    const me=idxIn(s);
+    if(!s||s.phase!=='play'||s.turn!==me||!isSevenFour(s.hands[me]))return;
+    logTurn(s,me);s.winner=me;s.phase='over';s.move++;return s;
+  });
+}
+function rematch(){tx(s=>{if(!s||s.phase!=='over')return;deal(s,Math.max(0,idxIn(s)));return s;});}
+function newGame(){
+  if(state&&state.phase==='play'&&!confirm('This ends the game everyone is playing. Start a new one?'))return;
+  tx(()=>null);
+}
+
+// ---------- texting ----------
+function textPlayers(idxs,body){
+  const nums=idxs.map(i=>state.players[i]?.ph).filter(Boolean);
+  let url;
+  if(nums.length===0)url='sms:'+(isIOS?'&':'?')+'body='+encodeURIComponent(body);
+  else if(nums.length===1)url='sms:'+nums[0]+(isIOS?'&':'?')+'body='+encodeURIComponent(body);
+  else url=isIOS?'sms:/open?addresses='+nums.join(',')+'&body='+encodeURIComponent(body)
+                :'sms:'+nums.join(',')+'?body='+encodeURIComponent(body);
+  location.href=url;
+}
+async function shareInvite(){
+  const text='Join my 7-4 game!';
+  if(navigator.share){try{await navigator.share({title:'7-4',text,url:URL_});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  location.href='sms:'+(isIOS?'&':'?')+'body='+encodeURIComponent(text+' '+URL_);
+}
+async function copyLink(){
+  try{await navigator.clipboard.writeText(URL_);toast='Link copied.';}catch(e){toast='Could not copy.';}
+  render();
+}
+
+// ---------- drawing ----------
+function card(c,cls='',attr=''){
+  if(c==null)return `<div class="card empty"></div>`;
+  return `<div class="card ${red(c)?'red':''} ${cls}" ${attr}><span class="r">${RANKS[rank(c)]}</span><span class="s">${SUITS[suit(c)]}</span></div>`;
+}
+const sortHand=h=>[...h].sort((a,b)=>rank(a)-rank(b)||suit(a)-suit(b));
+function logLine(l){
+  const who=l.p===meIdx()?'You':esc(pname(l.p));
+  const pick=l.src==='disc'?`took the ${cname(l.took)}`:`drew from the pile`;
+  return `<div>${l.re?'(Discards reshuffled) ':''}${who} ${pick}, discarded ${cname(l.dis)}</div>`;
+}
+const RULES=`<div class="rules"><b>How to play 7-4</b><ul>
+<li>2 to 4 players. Everyone gets 7 cards. Only numbers matter, not suits.</li>
+<li>On your turn, draw from the pile <i>or</i> take the top discard, then discard one card.</li>
+<li>Goal: 4 of a kind + 3 of a kind (like four 3s and three 2s).</li>
+<li>You don't win until you <b>call 7-4</b>. You can sit on a winning hand as long as you want.</li>
+<li>When the draw pile runs out, the discards get shuffled into a new pile.</li>
+<li>The game saves itself. Close it and come back any time, even days later.</li></ul></div>`;
+const topBar=()=>`<div class="top"><b>7-4</b><span><button class="link" data-a="rules">Rules</button><button class="link" data-a="new">New game</button></span></div>`;
+const form=(btn,act)=>`<label>Your name</label><input id="nm" value="${esc(store.get('74:name')||'')}" placeholder="Your name" autocomplete="given-name">
+  <label>Your phone number (so people can text you when it's your turn)</label><input id="ph" type="tel" value="${esc(store.get('74:phone')||'')}" placeholder="250-555-1234" autocomplete="tel">
+  <div class="btns"><button class="big" data-a="${act}">${btn}</button></div>`;
+
+function render(){
+  const app=document.getElementById('app');
+  if(!configured){app.innerHTML=`<h1>7-4</h1><div class="msg"><b>Almost ready</b>Paste your Firebase config at the top of index.html.</div>`;return;}
+  if(!loaded){app.innerHTML=`<p style="text-align:center;margin-top:40vh">Loading 7-4…</p>`;return;}
+  const t=(toast?`<div class="toast">${esc(toast)}</div>`:'');
+  const off=online?'':`<div class="off">No connection. Your moves will save when you're back online.</div>`;
+  const R=showRules?RULES:'';
+
+  if(!state){
+    app.innerHTML=off+`<h1>7-4</h1><p class="sub">Four of a kind + three of a kind</p>${t}${form('Start a game','create')}${RULES}`;
+    return;
+  }
+  const me=meIdx();
+  const hostIdx=state.players.findIndex(p=>p.id===state.host);
+  const hostName=hostIdx>=0?pname(hostIdx):'Someone';
+  const list=`<ul class="plist">${state.players.map((p,i)=>`<li>${esc(p.n)}${p.id===state.host?' (host)':''}${i===me?' (you)':''}</li>`).join('')}</ul>`;
+
+  if(state.phase==='lobby'){
+    if(me<0){
+      app.innerHTML=off+`<h1>7-4</h1><h2>Join ${esc(hostName)}'s game</h2>${list}${t}`+
+        (state.players.length>=MAXP?`<div class="msg">This game is full.</div>`:form('Join','join'))+RULES;
+      return;
+    }
+    const isHost=myId()===state.host;
+    let html=off+topBar()+`<h2>Players (${state.players.length} of ${MAXP})</h2>${list}${t}`;
+    if(isHost){
+      html+=`<div class="msg"><b>Invite people</b>Send them the link. They'll pop up here when they join.</div>
+        <div class="btns"><button class="big alt" data-a="invite">Send invite link</button>
+        <button class="big" data-a="start" ${state.players.length<2?'disabled':''}>Start game</button></div>`;
+    } else {
+      html+=`<div class="msg"><b>You're in!</b>Waiting for ${esc(hostName)} to start. You'll get a text when it's your turn.</div>`;
+    }
+    app.innerHTML=html+R;return;
+  }
+
+  if(me<0){
+    app.innerHTML=off+`<h1>7-4</h1><h2>Game in progress</h2>${t}<div class="msg">Are you one of these players?</div><div class="btns">${state.players.map((p,i)=>`<button class="big alt" data-a="me" data-i="${i}">I'm ${esc(p.n)}</button>`).join('')}
+      <button class="big win" data-a="new">Start a new game instead</button></div>`;
+    return;
+  }
+
+  const others=state.players.map((p,i)=>i).filter(i=>i!==me);
+  const playing=state.phase==='play';
+  const oppRow=i=>`<div class="opp ${playing&&state.turn===i?'now':''}"><span>${esc(pname(i))}${playing&&state.turn===i?' (their turn)':''}</span><span class="backs">${'<span class="mini"></span>'.repeat(state.hands[i]?.length||0)}</span></div>`;
+  let html=off+topBar()+`<div class="opps">${others.map(oppRow).join('')}</div>`;
+  html+=`<div class="log">${state.log.slice(-state.players.length).map(logLine).join('')}</div>`;
+
+  if(state.phase==='over'){
+    const w=state.winner, iWon=w===me;
+    html+=`<div class="banner">${iWon?'You got 7-4! 🎉':esc(pname(w))+' got 7-4!'}</div>`;
+    const order=[w,...state.players.map((p,i)=>i).filter(i=>i!==w)];
+    html+=order.map(i=>`<div class="lbl">${i===me?'Your':esc(pname(i))+"'s"} hand${i===w?' (winner)':''}</div><div class="hand ${i===w?'':'small'}">${sortHand(state.hands[i]).map(c=>card(c)).join('')}</div>`).join('');
+    html+=t+`<div class="btns" style="margin-top:16px">`;
+    if(iWon)html+=`<button class="big" data-a="brag">Text everyone</button>`;
+    html+=`<button class="big ${iWon?'alt':''}" data-a="rematch">Rematch (you go first)</button>
+      <button class="big alt" data-a="new">New game with different people</button></div>`;
+    app.innerHTML=html+R;return;
+  }
+
+  const mine=myTurn(), step=state.step;
+  const top=state.disc[state.disc.length-1];
+  const canDraw=mine&&step==='draw';
+  html+=`<div class="piles">
+    <div class="pile"><div class="card back ${canDraw?'tap':''}" data-a="deck"><span class="cnt">${state.deck.length||'↻'}</span></div>Draw pile</div>
+    <div class="pile">${top==null?card(null):card(top,canDraw?'tap':'','data-a="disc"')}Discard</div></div>`;
+  html+=`<div class="lbl">Your hand${step==='discard'&&mine?' (tap a card to discard)':''}</div><div class="hand">`;
+  html+=sortHand(state.hands[me]).map(c=>card(c,(mine&&c===state.drawn?'new ':'')+(c===sel?'sel':''),`data-a="pick" data-c="${c}"`)).join('');
+  html+=`</div>`+t;
+
+  const nextI=(state.turn+1)%state.players.length;
+  if(!mine){
+    const ti=state.turn;
+    html+=`<div class="msg"><b>Waiting for ${esc(pname(ti))}</b>You can close this. It'll be right here when you come back.</div>
+      <div class="btns"><button class="big alt" data-a="nudge">Text ${esc(pname(ti))} it's their turn</button></div>`;
+  } else if(step==='draw'){
+    html+=`<div class="msg"><b>Your turn</b>Draw from the pile or take the discard.</div>
+      <div class="btns"><button class="big win" data-a="call">Call 7-4!</button></div>`;
+  } else if(step==='discard'){
+    html+=`<div class="msg"><b>Pick a card to discard</b>${state.drawn!=null?`You picked up the ${cname(state.drawn)}.`:''}</div>
+      <div class="btns"><button class="big" data-a="discard" ${sel==null?'disabled':''}>${sel==null?'Discard':'Discard '+cname(sel)}</button></div>`;
+  } else {
+    html+=`<div class="msg"><b>Turn done</b>End your turn to text ${esc(pname(nextI))}, or call 7-4 if you've got it.</div>
+      <div class="btns"><button class="big" data-a="end">End turn and text ${esc(pname(nextI))}</button><button class="big win" data-a="call">Call 7-4!</button></div>`;
+  }
+  app.innerHTML=html+R;
+}
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;
+  const a=el.dataset.a;
+  if(a!=='pick'&&a!=='rules')toast='';
+  switch(a){
+    case 'create':createLobby();break;
+    case 'join':join();break;
+    case 'start':start();break;
+    case 'me':pickMe(+el.dataset.i);break;
+    case 'invite':shareInvite();break;
+    case 'deck':draw('deck');break;
+    case 'disc':draw('disc');break;
+    case 'pick':if(myTurn()&&state.step==='discard'){const c=+el.dataset.c;sel=sel===c?null:c;render();}break;
+    case 'discard':discard();break;
+    case 'end':endTurn();break;
+    case 'call':call74();break;
+    case 'nudge':textPlayers([state.turn],`Your turn in 7-4, ${pname(state.turn)}! ${URL_}`);break;
+    case 'brag':textPlayers(state.players.map((p,i)=>i).filter(i=>i!==meIdx()),`I got 7-4! 🎉 ${URL_}`);break;
+    case 'rematch':rematch();break;
+    case 'new':newGame();break;
+    case 'rules':showRules=!showRules;render();break;
+  }
+});
+
+if(configured){
+  const db=getDatabase(initializeApp(firebaseConfig));
+  roomRef=ref(db,'rooms/'+ROOM);
+  onValue(roomRef,snap=>{
+    state=norm(snap.val());loaded=true;
+    if(sel!=null&&!(myTurn()&&state.step==='discard'))sel=null;
+    const mt=!!myTurn();
+    document.title=mt?'🔔 Your turn — 7-4':'7-4';
+    if(mt&&!wasMyTurn&&navigator.vibrate)navigator.vibrate(200);
+    wasMyTurn=mt;
+    render();
+  },()=>{loaded=true;toast="Couldn't reach the game. Check the Firebase setup.";render();});
+  onValue(ref(db,'.info/connected'),s=>{online=!!s.val();if(loaded)render();});
+}
+render();
+</script>
+</body>
+</html>
