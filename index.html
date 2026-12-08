@@ -113,7 +113,19 @@ const store={
 let DEV=store.get('74:dev');if(!DEV){DEV=rid();store.set('74:dev',DEV);}
 const ROOM=(new URLSearchParams(location.search).get('room')||'main').replace(/[^a-zA-Z0-9_-]/g,'')||'main';
 const URL_=location.origin+location.pathname+(ROOM==='main'?'':'?room='+ROOM);
-const myId=()=>store.get('74:as:'+ROOM)||DEV;
+// Personal link: tells the game who's opening it, even inside the Messages viewer
+const linkFor=id=>URL_+(URL_.includes('?')?'&':'?')+'me='+encodeURIComponent(id);
+let pendingMe=new URLSearchParams(location.search).get('me');
+function applyPendingMe(){
+  if(!pendingMe||!state)return;
+  const p=state.players.find(q=>q.id===pendingMe);
+  if(p){store.set(asKey(),p.id);forcePick=false;}
+  pendingMe=null;
+  try{history.replaceState(null,'',URL_)}catch(e){}
+}
+// 'Playing as' choice is remembered per game, so a new game starts clean
+const asKey=()=>'74:as:'+ROOM+':'+((typeof state!=='undefined'&&state&&state.gid)||'');
+const myId=()=>store.get(asKey())||DEV;
 const isIOS=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 
 function cleanPhone(p){
@@ -124,6 +136,7 @@ function cleanPhone(p){
 }
 
 // ---------- shared game (Firebase) ----------
+let forcePick=false;
 let state=null, loaded=false, online=true, sel=null, toast='', showRules=false, wasMyTurn=false;
 const configured=!String(firebaseConfig.apiKey).includes('PASTE');
 let roomRef=null;
@@ -171,12 +184,12 @@ function readForm(){
 }
 function createLobby(){
   const f=readForm();if(!f)return;
-  store.del('74:as:'+ROOM);
-  tx(()=>({v:3,phase:'lobby',host:DEV,players:[{id:DEV,n:f.n,ph:f.ph}],move:0,round:0}));
+  store.del(asKey());
+  tx(()=>({v:3,gid:rid(),phase:'lobby',host:DEV,players:[{id:DEV,n:f.n,ph:f.ph}],move:0,round:0}));
 }
 function join(){
   const f=readForm();if(!f)return;
-  store.del('74:as:'+ROOM);
+  store.del(asKey());
   tx(s=>{
     if(!s||s.phase!=='lobby')return;
     const me=s.players.find(p=>p.id===DEV);
@@ -186,7 +199,13 @@ function join(){
   });
 }
 function start(){tx(s=>{if(!s||s.phase!=='lobby'||s.players.length<2)return;deal(s,Math.max(0,idxIn(s)));return s;});}
-function pickMe(i){store.set('74:as:'+ROOM,state.players[i].id);render();}
+function pickMe(i){store.set(asKey(),state.players[i].id);forcePick=false;toast='';render();}
+function imNew(){DEV=rid();store.set('74:dev',DEV);store.del(asKey());forcePick=false;toast='';render();}
+function kick(i){
+  const id=state.players[i]?.id;if(!id)return;
+  if(!confirm('Remove '+state.players[i].n+' from the game?'))return;
+  tx(s=>{if(!s||s.phase!=='lobby'||s.host!==myId())return;s.players=s.players.filter(p=>p.id!==id);return s;});
+}
 
 const myTurn=()=>state&&state.phase==='play'&&state.turn===meIdx();
 function draw(src){
@@ -231,7 +250,7 @@ async function endTurn(){
     if(!s||s.phase!=='play'||s.turn!==me||s.step!=='done')return;
     logTurn(s,me);s.turn=(s.turn+1)%s.players.length;s.step='draw';s.move++;return s;
   });
-  textPlayers([next],`Your turn in 7-4, ${state.players[next].n}! ${URL_}`);
+  textPlayers([next],`Your turn in 7-4, ${state.players[next].n}! ${linkFor(state.players[next].id)}`);
 }
 function call74(){
   if(!myTurn())return;
@@ -287,7 +306,7 @@ const RULES=`<div class="rules"><b>How to play 7-4</b><ul>
 <li>You don't win until you <b>call 7-4</b>. You can sit on a winning hand as long as you want.</li>
 <li>When the draw pile runs out, the discards get shuffled into a new pile.</li>
 <li>The game saves itself. Close it and come back any time, even days later.</li></ul></div>`;
-const topBar=()=>`<div class="top"><b>7-4</b><span><button class="link" data-a="rules">Rules</button><button class="link" data-a="new">New game</button></span></div>`;
+const topBar=()=>`<div class="top"><b>7-4</b><span>${meIdx()>=0?`<button class="link" data-a="switch">You: ${esc(pname(meIdx()))} (not you?)</button>`:''}<button class="link" data-a="rules">Rules</button><button class="link" data-a="new">New game</button></span></div>`;
 const form=(btn,act)=>`<label>Your name</label><input id="nm" value="${esc(store.get('74:name')||'')}" placeholder="Your name" autocomplete="given-name">
   <label>Your phone number (so people can text you when it's your turn)</label><input id="ph" type="tel" value="${esc(store.get('74:phone')||'')}" placeholder="250-555-1234" autocomplete="tel">
   <div class="btns"><button class="big" data-a="${act}">${btn}</button></div>`;
@@ -304,10 +323,17 @@ function render(){
     app.innerHTML=off+`<h1>7-4</h1><p class="sub">Four of a kind + three of a kind</p>${t}${form('Start a game','create')}${RULES}`;
     return;
   }
+  if(forcePick){
+    app.innerHTML=off+`<h1>7-4</h1><h2>Tap YOUR name</h2>${t}<div class="btns">${state.players.map((p,i)=>`<button class="big alt" data-a="me" data-i="${i}">I'm ${esc(p.n)}</button>`).join('')}
+      ${state.phase==='lobby'?`<button class="big" data-a="imnew">I'm not on the list</button>`:''}
+      <button class="big alt" data-a="cancelpick">Never mind</button></div>`;
+    return;
+  }
   const me=meIdx();
   const hostIdx=state.players.findIndex(p=>p.id===state.host);
   const hostName=hostIdx>=0?pname(hostIdx):'Someone';
-  const list=`<ul class="plist">${state.players.map((p,i)=>`<li>${esc(p.n)}${p.id===state.host?' (host)':''}${i===me?' (you)':''}</li>`).join('')}</ul>`;
+  const amHost=myId()===state.host;
+  const list=`<ul class="plist">${state.players.map((p,i)=>`<li>${esc(p.n)}${p.id===state.host?' (host)':''}${i===me?' (you)':''}${state.phase==='lobby'&&amHost&&p.id!==state.host?` <button class="link" data-a="kick" data-i="${i}">remove</button>`:''}</li>`).join('')}</ul>`;
 
   if(state.phase==='lobby'){
     if(me<0){
@@ -328,7 +354,7 @@ function render(){
   }
 
   if(me<0){
-    app.innerHTML=off+`<h1>7-4</h1><h2>Game in progress</h2>${t}<div class="msg">Are you one of these players?</div><div class="btns">${state.players.map((p,i)=>`<button class="big alt" data-a="me" data-i="${i}">I'm ${esc(p.n)}</button>`).join('')}
+    app.innerHTML=off+`<h1>7-4</h1><h2>Game in progress</h2>${t}<div class="msg">This phone doesn't know who you are yet. Tap <b>your own</b> name.</div><div class="btns">${state.players.map((p,i)=>`<button class="big alt" data-a="me" data-i="${i}">I'm ${esc(p.n)}</button>`).join('')}
       <button class="big win" data-a="new">Start a new game instead</button></div>`;
     return;
   }
@@ -388,6 +414,10 @@ document.addEventListener('click',e=>{
     case 'join':join();break;
     case 'start':start();break;
     case 'me':pickMe(+el.dataset.i);break;
+    case 'switch':forcePick=true;render();break;
+    case 'imnew':imNew();break;
+    case 'cancelpick':forcePick=false;render();break;
+    case 'kick':kick(+el.dataset.i);break;
     case 'invite':shareInvite();break;
     case 'deck':draw('deck');break;
     case 'disc':draw('disc');break;
@@ -395,7 +425,7 @@ document.addEventListener('click',e=>{
     case 'discard':discard();break;
     case 'end':endTurn();break;
     case 'call':call74();break;
-    case 'nudge':textPlayers([state.turn],`Your turn in 7-4, ${pname(state.turn)}! ${URL_}`);break;
+    case 'nudge':textPlayers([state.turn],`Your turn in 7-4, ${pname(state.turn)}! ${linkFor(state.players[state.turn].id)}`);break;
     case 'brag':textPlayers(state.players.map((p,i)=>i).filter(i=>i!==meIdx()),`I got 7-4! 🎉 ${URL_}`);break;
     case 'rematch':rematch();break;
     case 'new':newGame();break;
@@ -407,7 +437,7 @@ if(configured){
   const db=getDatabase(initializeApp(firebaseConfig));
   roomRef=ref(db,'rooms/'+ROOM);
   onValue(roomRef,snap=>{
-    state=norm(snap.val());loaded=true;
+    state=norm(snap.val());loaded=true;applyPendingMe();
     if(sel!=null&&!(myTurn()&&state.step==='discard'))sel=null;
     const mt=!!myTurn();
     document.title=mt?'🔔 Your turn — 7-4':'7-4';
